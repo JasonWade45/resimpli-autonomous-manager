@@ -1,7 +1,12 @@
-"""HTTP client for verified REsimpli API endpoints only.
+"""HTTP client for VERIFIED REsimpli Open API v6 endpoints only.
 
-No endpoint, permission or response structure is assumed. If the registry marks
-an endpoint unverified the client fails fast instead of guessing a URL.
+Verified facts (official docs, 2026-12-14):
+  - base URL https://api.resimpli.com/api/v6/openapi
+  - auth: raw API key in Authorization header, NO "Bearer" prefix
+  - every endpoint is POST with a JSON body
+  - response: {statusCode, data:{items,page,limit,count}, message, type}
+  - rate limit 500/min; 429 on exceed
+No endpoint is called unless the registry marks it verified. Never fabricates data.
 """
 from __future__ import annotations
 
@@ -45,7 +50,7 @@ class RateLimiter:
 
 
 class ResimpliAPIClient:
-    source = "resimpli_api"
+    source = "resimpli_live"
 
     def __init__(self, settings: Settings, registry: EndpointRegistry) -> None:
         self.settings = settings
@@ -70,30 +75,31 @@ class ResimpliAPIClient:
             ),
         }
 
-    def _request(self, method: str, path: str, params: dict[str, Any] | None = None) -> Any:
+    def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         if not self._token:
             raise AuthenticationError("No REsimpli API token configured")
         if not self.settings.resimpli_api_base_url:
             raise AuthenticationError("No REsimpli API base URL configured")
         url = path.lstrip("/")
+        payload = body or {}
         for attempt in range(self._max_retries + 1):
             self._limiter.wait()
             try:
                 response = self._session.request(
                     method,
                     url,
-                    params=params,
-                    # REsimpli Open API v6 requires the raw API key in the
-                    # Authorization header with NO "Bearer " prefix. Sending
-                    # "Bearer <key>" returns 401 (verified in official docs:
-                    # developer.resimpli.com and help article "What's New in
-                    # the Open API").
+                    json=payload,
+                    # Raw key, NO Bearer prefix (official docs; Bearer returns 401).
                     headers={"Authorization": self._token, "Accept": "application/json"},
                 )
                 if response.status_code == 429:
                     raise httpx.HTTPStatusError("rate limited", request=response.request, response=response)
                 response.raise_for_status()
-                return response.json() if response.content else {}
+                data = response.json() if response.content else {}
+                # Offline-safe: validate the envelope, never fabricate success.
+                if isinstance(data, dict) and data.get("type") == "ERROR":
+                    raise AuthenticationError(f"REsimpli API error: {data.get('message', 'unknown')}")
+                return data
             except (httpx.HTTPStatusError, httpx.RequestError) as exc:
                 status = getattr(getattr(exc, "response", None), "status_code", None)
                 logger.warning("REsimpli request %s %s failed (attempt %s, status=%s)", method, url, attempt + 1, status)
@@ -108,36 +114,54 @@ class ResimpliAPIClient:
         except EndpointNotVerified as exc:
             return {"connected": False, "status": "BLOCKED", "reason": str(exc)}
         try:
-            self._request(spec.method, spec.path or "")
-            return {"connected": True, "status": "OK", "source": self.source}
+            result = self._request(spec.method, spec.path or "")
+            user = result.get("data", {}) if isinstance(result, dict) else {}
+            name = " ".join(str(user.get(k, "")) for k in ("firstName", "lastName")).strip()
+            return {
+                "connected": True,
+                "status": "OK",
+                "source": self.source,
+                "account": name or None,
+                "email": user.get("email") if isinstance(user, dict) else None,
+            }
         except Exception as exc:
             return {"connected": False, "status": "FAILED", "reason": type(exc).__name__}
 
     def list_records(self, entity: str, since: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         spec = self.registry.get(entity)
         pagination = spec.pagination or {}
-        size = int(pagination.get("size") or limit)
+        size = min(100, max(1, int(pagination.get("size") or limit)))
         page_param = pagination.get("page_param") or "page"
         size_param = pagination.get("size_param") or "limit"
-        since_param = pagination.get("since_param")
+        extra = dict(pagination.get("body_extra") or {})
+        # Some verified endpoints (e.g. marketingCampaignList) reject page/limit
+        # and return all items in one call. Only paginate when the registry says so.
+        paginated = bool(pagination.get("paginated", True))
+        pages = range(1, 101) if paginated else range(1, 2)
         records: list[dict[str, Any]] = []
-        for page in range(1, 11):  # hard cap avoids aggressive polling
-            params: dict[str, Any] = {page_param: page, size_param: size}
-            if since and since_param:
-                params[since_param] = since
-            payload = self._request(spec.method, spec.path or "", params=params)
-            if isinstance(payload, list):
-                batch = payload
-            elif spec.records_key:
-                batch = payload.get(spec.records_key, []) if isinstance(payload, dict) else []
-            elif isinstance(payload, dict):
-                batch = next((v for v in payload.values() if isinstance(v, list)), [])
-            else:
-                batch = []
-            records.extend(batch)
-            if len(batch) < size:
+        for page in pages:  # hard cap; 100 pages x 100 = 10k records max
+            body: dict[str, Any] = ({page_param: page, size_param: size} if paginated else {})
+            body.update(extra)
+            payload = self._request(spec.method, spec.path or "", body)
+            items, total = self._unwrap(payload, spec)
+            records.extend(items)
+            if not items or (paginated and len(items) < size):
+                break
+            if total is not None and len(records) >= total:
                 break
         return records
+
+    def _unwrap(self, payload: Any, spec: Any) -> tuple[list[dict[str, Any]], int | None]:
+        """Unwrap the verified response envelope {statusCode, data:{items:[...],count}}."""
+        data = payload.get("data", payload) if isinstance(payload, dict) else None
+        if isinstance(data, list):
+            return [r for r in data if isinstance(r, dict)], None
+        if isinstance(data, dict):
+            items = data.get("items")
+            count = data.get("count")
+            if isinstance(items, list):
+                return [r for r in items if isinstance(r, dict)], (int(count) if isinstance(count, (int, float)) else None)
+        return [], None
 
     def close(self) -> None:
         self._session.close()

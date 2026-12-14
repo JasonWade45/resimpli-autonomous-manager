@@ -10,6 +10,27 @@ from app.ai.config import Finding
 from app.logging_config import get_logger
 from app.resimpli.normalizer import normalize
 
+_STATUS_CACHE: dict[str, dict[str, str]] = {}
+
+
+def _status_titles(runtime) -> dict[str, str]:
+    """Map status ObjectIds -> titles from the verified pipelines endpoint."""
+    source = getattr(runtime.client, "source", "")
+    if source != "resimpli_live":
+        return {}
+    if "leads" in _STATUS_CACHE:
+        return _STATUS_CACHE["leads"]
+    titles: dict[str, str] = {}
+    try:
+        for pipeline in runtime.client.list_records("pipelines"):
+            for status in pipeline.get("mainStatusList", []) or []:
+                if isinstance(status, dict) and status.get("_id"):
+                    titles[str(status["_id"])] = str(status.get("title", ""))
+    except Exception:
+        titles = {}
+    _STATUS_CACHE["leads"] = titles
+    return titles
+
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -62,7 +83,11 @@ class BaseModule:
         try:
             records = self.client.list_records(self.entity, since=since)
             fetched = len(records)
+            status_titles = _status_titles(self.rt)
             for raw in records:
+                if getattr(self.client, "source", "") == "resimpli_live":
+                    from app.resimpli.live_mapper import map_live
+                    raw = map_live(self.entity, raw, status_titles)
                 row = normalize(self.entity, raw, self.client.source)
                 if row is None:
                     error = "Skipped record without a stable external id"

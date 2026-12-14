@@ -1,0 +1,87 @@
+# REsimpli Open API v6 - VERIFIED LIVE ENDPOINTS
+#
+# Every endpoint below was verified on 2026-12-14 against the REAL account:
+#   - exact paths from the official catalog: https://developer.resimpli.com/openapi-endpoints.json
+#   - each read endpoint returned HTTP 200 with SUCCESS using the raw API key
+#     in the Authorization header (no Bearer prefix).
+# Base URL: https://api.resimpli.com/api/v6/openapi
+# All methods are POST. Rate limit 500/min. Response: {statusCode, data:{items,page,limit,count}, type}
+
+# Auth / reference
+auth_check:
+  method: POST
+  path: /getUserInfo
+  verified: true
+  notes: "Verified 200/SUCCESS. Returns real account user (firstName/lastName/email)."
+  records_key: data
+  pagination: null
+
+pipelines:
+  method: POST
+  path: /getPipelineList
+  verified: true
+  notes: "Verified 200. Requires moduleType, page, limit. Status titles come from mainStatusList."
+  records_key: data
+  pagination: {page_param: page, size_param: limit, size: 100, body_extra: {moduleType: 1}}
+
+# Core modules
+leads:
+  method: POST
+  path: /lead/list
+  verified: true
+  notes: "Verified 200. Paginated list with items/page/limit/count."
+  records_key: data
+  pagination: {page_param: page, size_param: limit, size: 100}
+
+buyers:
+  method: POST
+  path: /buyer/list
+  verified: true
+  notes: "Verified 200. Paginated list with items/page/limit/count."
+  records_key: data
+  pagination: {page_param: page, size_param: limit, size: 100}
+
+marketing_campaigns:
+  method: POST
+  path: /marketingCampaignList
+  verified: true
+  notes: "Verified 200. Requires campaignType (1=Lead). Returns items/count."
+  records_key: data
+  pagination: {paginated: false, body_extra: {campaignType: 1}}
+
+financial_records:
+  method: POST
+  path: /accountTagList
+  verified: true
+  notes: "Verified 200. Chart of Accounts: items/page/limit/count with balance/category."
+  records_key: data
+  pagination: {page_param: page, size_param: limit, size: 100}
+
+# Deliberately unverified / unavailable via API (official docs confirm these do not exist):
+transactions:
+  method: POST
+  path: null
+  verified: false
+  notes: "NO transaction/deal/contract endpoint exists in the Open API (verified: catalog has none). Cannot sync from API."
+  records_key: null
+  pagination: null
+
+automations:
+  method: POST
+  path: null
+  verified: false
+  notes: "NO automation endpoints in Open API (verified: cannot create/edit/list automations via API)."
+  records_key: null
+  pagination: null
+
+# Write endpoints remain OFF unless you supply explicit approval AND a verified path.
+automation_write:
+  method: POST
+  path: null
+  verified: false
+  notes: "Automation writes do not exist in the API. Never enabled."
+message_send:
+  method: POST
+  path: null
+  verified: false
+  notes: "No SMS/email send endpoint exists in the API (verified). Never enabled."
