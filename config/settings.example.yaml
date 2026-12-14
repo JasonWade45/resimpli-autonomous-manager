@@ -1,0 +1,33 @@
+# Default configuration template. Copy to settings.yaml to override.
+# Environment variables prefixed RESIMPLI_AGENT_ take precedence.
+
+app_name: "REsimpli Autonomous System Manager"
+environment: "development"
+log_level: "INFO"
+
+host: "127.0.0.1"
+port: 8765
+dashboard_token: ""
+
+# 1 = READ ONLY, 2 = CONTROLLED EXECUTION, 3 = SENSITIVE OPERATIONS
+default_permission_level: 1
+
+sync_interval_minutes: 15
+health_check_interval_minutes: 5
+daily_report_hour: 7
+approval_ttl_hours: 24
+rate_limit_per_minute: 60
+max_retries: 3
+request_timeout_seconds: 30
+
+resimpli_use_mock: true
+resimpli_api_base_url: ""
+resimpli_api_token: ""
+
+ollama_enabled: true
+ollama_base_url: "http://127.0.0.1:11434"
+ollama_model: "llama3.2"
+ollama_timeout_seconds: 60
+
+audit_retention_days: 365
+backup_retention_days: 30

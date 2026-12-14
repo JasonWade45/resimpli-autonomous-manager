@@ -1,0 +1,18 @@
+# REsimpli Autonomous System Manager — free/open-source dependencies only.
+# REsimpli's existing subscription is the only assumed paid service.
+fastapi>=0.110,<1.0
+uvicorn>=0.27,<1.0
+pydantic>=2.0,<3.0
+httpx>=0.26,<1.0
+PyYAML>=6.0,<7.0
+python-dotenv>=1.0,<2.0
+APScheduler>=3.10,<4.0
+bcrypt>=4.0,<5.0
+playwright>=1.40,<2.0
+pytest>=8.0,<10.0
+# Required by app/security/secrets.py (AES-256-GCM credential vault).
+# Without it a fresh install fails at first ConfigService access.
+cryptography>=42.0,<50.0
+
+# Optional (local LLM runtime is a separate free open-source executable):
+# ollama>=0.2  # not required; HTTP API is used directly

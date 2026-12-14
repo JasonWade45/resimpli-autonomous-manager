@@ -1,0 +1,84 @@
+# REsimpli endpoint registry template.
+#
+# IMPORTANT: every `path` below is null and `verified` is false ON PURPOSE.
+# REsimpli endpoints, permissions and response shapes MUST be verified against
+# your own account before use. Do not guess. Fill this file with paths that you
+# have confirmed (API documentation, authorized network inspection, or a
+# successful authenticated test call), then set verified: true.
+#
+# Until then the API client refuses to make requests and reports BLOCKED — it
+# never fabricates responses and never claims the account is connected.
+
+auth_check:
+  method: GET
+  path: null
+  verified: false
+  notes: "Verified read-only endpoint that succeeds with your token (e.g. a profile/me call)."
+  records_key: null
+  pagination: null
+
+leads:
+  method: GET
+  path: null
+  verified: false
+  notes: "Verified list endpoint for leads."
+  records_key: "data"
+  pagination: {page_param: "page", size_param: "limit", size: 100}
+
+buyers:
+  method: GET
+  path: null
+  verified: false
+  notes: "Verified list endpoint for buyers."
+  records_key: "data"
+  pagination: {page_param: "page", size_param: "limit", size: 100}
+
+transactions:
+  method: GET
+  path: null
+  verified: false
+  notes: "Verified list endpoint for transactions/deals."
+  records_key: "data"
+  pagination: {page_param: "page", size_param: "limit", size: 100}
+
+automations:
+  method: GET
+  path: null
+  verified: false
+  notes: "Verified list endpoint for automations (read-only)."
+  records_key: "data"
+  pagination: {page_param: "page", size_param: "limit", size: 100}
+
+marketing_campaigns:
+  method: GET
+  path: null
+  verified: false
+  notes: "Verified list endpoint for marketing campaigns/SMS/email workflows."
+  records_key: "data"
+  pagination: {page_param: "page", size_param: "limit", size: 100}
+
+financial_records:
+  method: GET
+  path: null
+  verified: false
+  notes: "Verified list endpoint for financial records/expenses."
+  records_key: "data"
+  pagination: {page_param: "page", size_param: "limit", size: 100}
+
+# Write endpoints are intentionally unverified. Level-3 approval is required
+# in addition to verification before any write is attempted.
+automation_write:
+  method: POST
+  path: null
+  verified: false
+  notes: "Verified endpoint to create/update automation state. Leave null unless explicitly authorized."
+  records_key: null
+  pagination: null
+
+message_send:
+  method: POST
+  path: null
+  verified: false
+  notes: "Verified endpoint to send SMS/email. Leave null unless explicitly authorized."
+  records_key: null
+  pagination: null

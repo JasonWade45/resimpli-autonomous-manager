@@ -1,0 +1,29 @@
+# Secrets and credentials — NEVER commit
+.env
+data/secrets.key
+*.key
+
+# Runtime databases and WAL files
+*.db
+*.db-shm
+*.db-wal
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+
+# Local config overrides (templates are committed)
+config/settings.yaml
+config/resimpli_endpoints.yaml
+
+# Logs and backups
+logs/
+backups/
