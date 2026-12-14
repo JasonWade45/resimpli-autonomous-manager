@@ -83,7 +83,12 @@ class ResimpliAPIClient:
                     method,
                     url,
                     params=params,
-                    headers={"Authorization": f"Bearer {self._token}", "Accept": "application/json"},
+                    # REsimpli Open API v6 requires the raw API key in the
+                    # Authorization header with NO "Bearer " prefix. Sending
+                    # "Bearer <key>" returns 401 (verified in official docs:
+                    # developer.resimpli.com and help article "What's New in
+                    # the Open API").
+                    headers={"Authorization": self._token, "Accept": "application/json"},
                 )
                 if response.status_code == 429:
                     raise httpx.HTTPStatusError("rate limited", request=response.request, response=response)

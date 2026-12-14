@@ -34,14 +34,14 @@ class Settings(BaseModel):
     health_check_interval_minutes: int = 5
     daily_report_hour: int = 7
     approval_ttl_hours: int = 24
-    rate_limit_per_minute: int = 60
+    rate_limit_per_minute: int = 500  # REsimpli Open API verified limit: 500 req/min per key
     max_retries: int = 3
     request_timeout_seconds: int = 30
     audit_retention_days: int = 365
     backup_retention_days: int = 30
 
     resimpli_use_mock: bool = True
-    resimpli_api_base_url: str = ""
+    resimpli_api_base_url: str = "https://api.resimpli.com/api/v6/openapi"
     resimpli_api_token: SecretStr = SecretStr("")
 
     ollama_enabled: bool = True

@@ -1,16 +1,27 @@
 # REsimpli endpoint registry template.
 #
-# IMPORTANT: every `path` below is null and `verified` is false ON PURPOSE.
-# REsimpli endpoints, permissions and response shapes MUST be verified against
-# your own account before use. Do not guess. Fill this file with paths that you
-# have confirmed (API documentation, authorized network inspection, or a
-# successful authenticated test call), then set verified: true.
+# VERIFIED API FACTS (official docs, developer.resimpli.com + help center,
+# checked 2026-12-14):
+#   - Base URL: https://api.resimpli.com/api/v6/openapi
+#   - Auth: send the raw API key in the Authorization header, NO "Bearer" prefix.
+#   - EVERY endpoint is a POST request.
+#   - Rate limit: 500 requests/minute per key (HTTP 429 when exceeded).
+#   - API key location in REsimpli: Settings -> API & Webhooks (one key/account).
+#   - 58 endpoints total. Exact paths live in the auth-gated spec served at the
+#     base URL above; they MUST be read with your own key, never guessed.
+#   - NOT available via API: automations (create/edit/list), SMS/email sending,
+#     full record edits (only status/tags/activity/custom-answers/contacts),
+#     dashboard KPIs, webhook management, file upload.
+#   - Status IDs come from the pipelines list (no standalone status endpoint).
+#   - Create-record field is misspelled "marketingCampignId" in the real API.
 #
-# Until then the API client refuses to make requests and reports BLOCKED — it
-# never fabricates responses and never claims the account is connected.
+# IMPORTANT: every `path` below stays null and `verified` false until you read
+# the exact paths from developer.resimpli.com using your key and confirm a
+# successful authenticated call. Until then the client refuses to guess URLs,
+# reports BLOCKED, and never claims the account is connected.
 
 auth_check:
-  method: GET
+  method: POST
   path: null
   verified: false
   notes: "Verified read-only endpoint that succeeds with your token (e.g. a profile/me call)."
@@ -18,7 +29,7 @@ auth_check:
   pagination: null
 
 leads:
-  method: GET
+  method: POST
   path: null
   verified: false
   notes: "Verified list endpoint for leads."
@@ -26,7 +37,7 @@ leads:
   pagination: {page_param: "page", size_param: "limit", size: 100}
 
 buyers:
-  method: GET
+  method: POST
   path: null
   verified: false
   notes: "Verified list endpoint for buyers."
@@ -34,7 +45,7 @@ buyers:
   pagination: {page_param: "page", size_param: "limit", size: 100}
 
 transactions:
-  method: GET
+  method: POST
   path: null
   verified: false
   notes: "Verified list endpoint for transactions/deals."
@@ -42,23 +53,23 @@ transactions:
   pagination: {page_param: "page", size_param: "limit", size: 100}
 
 automations:
-  method: GET
+  method: POST
   path: null
   verified: false
-  notes: "Verified list endpoint for automations (read-only)."
-  records_key: "data"
-  pagination: {page_param: "page", size_param: "limit", size: 100}
+  notes: "NOT AVAILABLE via Open API (verified from official docs: automations cannot be created, edited, or listed via API). Automations remain dashboard-visible only if sourced from verified local/test data. Never invent this endpoint."
+  records_key: null
+  pagination: null
 
 marketing_campaigns:
-  method: GET
+  method: POST
   path: null
   verified: false
-  notes: "Verified list endpoint for marketing campaigns/SMS/email workflows."
+  notes: "Read-only reference data (campaigns/markets/tags) is exposed via the Open API. No SMS/email SEND endpoint exists (verified: API cannot send text or email). Exact path must be taken from developer.resimpli.com with your key."
   records_key: "data"
   pagination: {page_param: "page", size_param: "limit", size: 100}
 
 financial_records:
-  method: GET
+  method: POST
   path: null
   verified: false
   notes: "Verified list endpoint for financial records/expenses."
