@@ -75,7 +75,8 @@ export default function App() {
         </div>
       </div>
       {error && <div className="banner">API: {error}</div>}
-      {page()}
+      {/* Remount pages when the token changes so their data loads use the new credentials. */}
+      <div key={token}>{page()}</div>
     </main>
   </div>;
 }
