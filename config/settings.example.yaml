@@ -16,12 +16,13 @@ sync_interval_minutes: 15
 health_check_interval_minutes: 5
 daily_report_hour: 7
 approval_ttl_hours: 24
-rate_limit_per_minute: 60
+rate_limit_per_minute: 500  # REsimpli Open API verified limit: 500 req/min per key
 max_retries: 3
 request_timeout_seconds: 30
 
 resimpli_use_mock: true
-resimpli_api_base_url: ""
+# Verified REsimpli Open API v6 base URL (official docs: developer.resimpli.com)
+resimpli_api_base_url: "https://api.resimpli.com/api/v6/openapi"
 resimpli_api_token: ""
 
 ollama_enabled: true
