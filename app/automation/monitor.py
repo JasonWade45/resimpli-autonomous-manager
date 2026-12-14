@@ -20,8 +20,13 @@ class HealthMonitor:
         failed_jobs = self.db.fetchall(
             "SELECT name, last_error FROM background_jobs WHERE last_error IS NOT NULL"
         )
+        # Only failures inside the window count as "recent". Old failures must
+        # not keep the system permanently degraded after a later success.
         recent_failures = self.db.fetchall(
-            "SELECT * FROM sync_history WHERE status='FAILED' ORDER BY id DESC LIMIT 5"
+            """SELECT * FROM sync_history
+               WHERE status='FAILED'
+                 AND julianday(started_at) >= julianday('now', '-30 minutes')
+               ORDER BY id DESC LIMIT 5"""
         )
         pending = self.db.fetchone(
             "SELECT COUNT(*) AS n FROM approvals WHERE status='PENDING'"

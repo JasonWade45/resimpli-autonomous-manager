@@ -72,6 +72,11 @@ def test_health_degraded_creates_notification(tmp_path):
     assert report["healthy"] is False
     notes = AlertCenter(rt).list()
     assert any(n["category"] == "health" for n in notes)
+
+    # Stale failures outside the 30-minute window must not keep health degraded.
+    rt.db.execute("UPDATE sync_history SET started_at=datetime('now', '-2 hours')")
+    report2 = scheduler._health_check()
+    assert report2["healthy"] is True
     rt.db.close()
 
 
