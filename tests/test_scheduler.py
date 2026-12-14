@@ -25,7 +25,8 @@ def test_scheduler_job_registration(runtime):
         names = {j["name"] for j in scheduler.job_status()}
         assert names == {
             "sync_all", "health_check", "approval_expiry",
-            "daily_report", "audit_prune", "database_backup",
+            "daily_report", "weekly_report", "monthly_report",
+            "audit_prune", "database_backup",
         }
         assert all(j["status"] == "IDLE" for j in scheduler.job_status())
     finally:

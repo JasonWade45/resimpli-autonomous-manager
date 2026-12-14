@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api';
 import {
   OverviewPage, EntityPage, AutomationsPage, ReportsPage, AIAssistantPage,
-  ApprovalsPage, LogsPage, HealthPage, Badge,
+  ApprovalsPage, LogsPage, HealthPage, AutomationPage, Badge,
 } from './components';
 import SettingsCenter from './settingsCenter';
 
@@ -19,6 +19,7 @@ const SECTIONS = [
   ['approvals', 'Approval Center'],
   ['logs', 'Activity Logs'],
   ['health', 'System Health'],
+  ['automation', 'Automation'],
   ['settings', 'Settings'],
 ] as const;
 
@@ -50,6 +51,7 @@ export default function App() {
       case 'approvals': return <ApprovalsPage />;
       case 'logs': return <LogsPage />;
       case 'health': return <HealthPage />;
+      case 'automation': return <AutomationPage />;
       case 'settings': return <SettingsCenter />;
     }
   };

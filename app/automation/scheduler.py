@@ -11,8 +11,10 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
+from app.automation.alerts import AlertCenter
 from app.automation.monitor import HealthMonitor
 from app.logging_config import get_logger
+from app.resimpli.registry import EndpointNotVerified
 from app.modules.automations import AutomationsModule
 from app.modules.buyers import BuyersModule
 from app.modules.financials import FinancialModule
@@ -47,6 +49,8 @@ class AgentScheduler:
             ("health_check", self._health_check, IntervalTrigger(minutes=settings.health_check_interval_minutes)),
             ("approval_expiry", self._expire_approvals, IntervalTrigger(minutes=5)),
             ("daily_report", self._daily_report, CronTrigger(hour=settings.daily_report_hour, minute=0)),
+            ("weekly_report", self._weekly_report, CronTrigger(day_of_week="sun", hour=settings.daily_report_hour, minute=15)),
+            ("monthly_report", self._monthly_report, CronTrigger(day=1, hour=settings.daily_report_hour, minute=30)),
             ("audit_prune", self._prune_audit, CronTrigger(hour=3, minute=0)),
             ("database_backup", self._backup, CronTrigger(hour=3, minute=30)),
         ]
@@ -79,6 +83,21 @@ class AgentScheduler:
             misfire_grace_time=300,
         )
 
+    def set_job_enabled(self, name: str, enabled: bool) -> bool:
+        """Enable/disable a scheduled job. Disabled jobs remain registered but no-op."""
+        cur = self.db.execute(
+            "UPDATE background_jobs SET enabled=? WHERE name=?", (1 if enabled else 0, name)
+        )
+        if cur.rowcount == 0:
+            return False
+        job = self.scheduler.get_job(name) if self._started else None
+        if job is not None:
+            if enabled:
+                job.resume()
+            else:
+                job.pause()
+        return True
+
     def _wrap(self, name: str, func: Callable) -> Callable:
         def runner() -> Any:
             started = time.monotonic()
@@ -87,6 +106,12 @@ class AgentScheduler:
                    ON CONFLICT(name) DO NOTHING""",
                 (name,),
             )
+            state = self.db.fetchone("SELECT enabled FROM background_jobs WHERE name=?", (name,))
+            if state and not state["enabled"]:
+                self.db.execute(
+                    "UPDATE background_jobs SET status='DISABLED' WHERE name=?", (name,)
+                )
+                return None
             self.db.execute(
                 "UPDATE background_jobs SET status='RUNNING', last_run_at=? WHERE name=?",
                 (datetime.now(timezone.utc).isoformat(), name),
@@ -114,6 +139,7 @@ class AgentScheduler:
                     "INSERT INTO system_events(level, component, message, details_json) VALUES (?,?,?,?)",
                     ("ERROR", f"job.{name}", "Job failed", __import__("json").dumps({"error": error})),
                 )
+                AlertCenter(self.rt).job_failed(name, error)
                 self._safe_recovery(name)
                 return None
 
@@ -134,20 +160,70 @@ class AgentScheduler:
     # ---- job bodies ----------------------------------------------------
     def _sync_all(self) -> dict[str, Any]:
         results = {}
+        # Know in advance which entities the verified API cannot source.
+        # These are legitimate gaps (no transaction/automation endpoints),
+        # not failures — skip them without emitting ERROR alerts.
+        registry = getattr(self.rt.client, "registry", None)
         for cls in MODULE_CLASSES:
             module = cls(self.rt)
-            results[module.entity] = module.sync()
-            module.analyze()
+            if registry is not None:
+                try:
+                    registry.get(module.entity)
+                except EndpointNotVerified as exc:
+                    results[module.entity] = {
+                        "entity": module.entity, "status": "UNSUPPORTED",
+                        "fetched": 0, "written": 0, "unchanged": False,
+                        "error": str(exc),
+                    }
+                    continue
+            result = module.sync()
+            results[module.entity] = result
+            # Analysis is deterministic from local rows; skip it when the
+            # dataset fingerprint did not change. This keeps findings fresh
+            # without re-writing thousands of recommendations every cycle.
+            if not result.get("unchanged"):
+                module.analyze()
         return results
 
     def _health_check(self) -> dict[str, Any]:
-        return self.monitor.check()
+        report = self.monitor.check()
+        alerts = AlertCenter(self.rt)
+        if report.get("healthy"):
+            if self.db.fetchone(
+                "SELECT id FROM automation_notifications WHERE dedupe_key='health_degraded' AND status='new'"
+            ):
+                alerts.health_restored()
+                self.db.execute(
+                    "UPDATE automation_notifications SET status='acknowledged' "
+                    "WHERE dedupe_key='health_degraded' AND status='new'"
+                )
+        elif report.get("issues"):
+            alerts.health_degraded(report["issues"])
+        return report
 
     def _expire_approvals(self) -> int:
         return self.rt.approvals.expire_stale()
 
     def _daily_report(self) -> dict[str, Any]:
-        return ReportGenerator(self.rt).generate("daily")
+        return self._generate_report("daily")
+
+    def _weekly_report(self) -> dict[str, Any]:
+        return self._generate_report("weekly")
+
+    def _monthly_report(self) -> dict[str, Any]:
+        return self._generate_report("monthly")
+
+    def _generate_report(self, name: str) -> dict[str, Any]:
+        report = ReportGenerator(self.rt).generate(name)
+        self.db.execute(
+            """INSERT INTO report_deliveries(report_name, destination, status, details_json)
+               VALUES (?, 'local', 'STORED', ?)""",
+            (name, __import__("json").dumps({
+                "generated_at": report.get("generated_at"),
+                "source": report.get("data_source"),
+            })),
+        )
+        return report
 
     def _prune_audit(self) -> int:
         return self.rt.audit.prune(self.rt.settings.audit_retention_days)

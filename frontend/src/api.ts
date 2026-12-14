@@ -68,6 +68,16 @@ export const api = {
     request<any>('/settings/permission-level', {
       method: 'POST', body: JSON.stringify({ level, approval_id: approvalId }),
     }),
+  automationStatus: () => request<any>('/automation/status'),
+  automationNotifications: (limit = 50, status = '') =>
+    request<{ items: any[] }>(`/automation/notifications?limit=${limit}${status ? `&status=${status}` : ''}`),
+  automationSync: () => request<any>('/automation/sync', { method: 'POST' }),
+  toggleJob: (name: string, enabled: boolean) =>
+    request<any>(`/automation/jobs/${name}/toggle`, {
+      method: 'POST', body: JSON.stringify({ enabled }),
+    }),
+  acknowledgeNotification: (id: number) =>
+    request<any>(`/automation/notifications/${id}/acknowledge`, { method: 'POST' }),
 };
 
 export const settingsCenterApi = {

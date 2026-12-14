@@ -260,6 +260,85 @@ export function HealthPage() {
   </>;
 }
 
+export function AutomationPage() {
+  const [status, setStatus] = useState<any>(null);
+  const [notes, setNotes] = useState<any[]>([]);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const load = () => {
+    api.automationStatus().then(setStatus).catch((e) => setError(String(e)));
+    api.automationNotifications().then((r) => setNotes(r.items)).catch(() => undefined);
+  };
+  useEffect(load, []);
+
+  const toggle = (name: string, enabled: boolean) => {
+    api.toggleJob(name, enabled)
+      .then(() => { setMessage(`${name} ${enabled ? 'enabled' : 'disabled'}`); load(); })
+      .catch((e) => setMessage(String(e)));
+  };
+  const sync = () => {
+    setMessage('Running sync...');
+    api.automationSync()
+      .then((r) => setMessage('Sync complete: ' + Object.values(r.results || {}).map((x: any) => `${x.entity}=${x.status}${x.unchanged ? ' (unchanged)' : ''}`).join(', ')))
+      .catch((e) => setMessage(String(e)));
+  };
+  const ack = (id: number) => {
+    api.acknowledgeNotification(id).then(() => load()).catch((e) => setMessage(String(e)));
+  };
+
+  if (!status) return <ErrorBox error={error} />;
+  return <>
+    {message && <div className="banner">{message}</div>}
+    <Panel title="Autonomy policy" actions={<button className="btn" onClick={sync}>Run sync now</button>}>
+      <p className="muted">Read-only sync is fully automatic. Writes and messages stay behind explicit approval. {status.policy?.incremental_sync}.</p>
+      <p className="small">Scheduler: <Badge kind={status.scheduler_running ? 'ok' : 'warn'}>{status.scheduler_running ? 'RUNNING' : 'STOPPED'}</Badge>
+        &nbsp; Permission: <Badge>{status.policy?.default_permission_level}</Badge>
+        &nbsp; External messaging: <Badge kind="warn">{status.policy?.external_messaging}</Badge></p>
+    </Panel>
+    <Panel title="Scheduled jobs">
+      <div className="scroll"><table><thead><tr><th>Job</th><th>Status</th><th>Enabled</th><th>Next run</th><th>Runs</th><th>Failures</th><th>Action</th></tr></thead><tbody>
+        {status.jobs.map((j: any) => <tr key={j.name}>
+          <td>{j.name}</td><td><Badge kind={j.status === 'FAILED' ? 'danger' : 'ok'}>{j.status}</Badge></td>
+          <td>{j.enabled ? 'yes' : 'no'}</td><td className="small">{String(j.next_run_at || '—')}</td>
+          <td>{j.run_count}</td><td>{j.failure_count}</td>
+          <td><button className="btn ghost" onClick={() => toggle(j.name, !j.enabled)}>{j.enabled ? 'Disable' : 'Enable'}</button></td>
+        </tr>)}
+      </tbody></table></div>
+      <p className="muted small">Toggling jobs requires CONTROLLED EXECUTION (level 2).</p>
+    </Panel>
+    <Panel title="Incremental sync state">
+      <div className="scroll"><table><thead><tr><th>Entity</th><th>Last success</th><th>Last change</th><th>Unchanged runs</th><th>Fetched</th><th>Written</th></tr></thead><tbody>
+        {status.sync_state.map((s: any) => <tr key={s.entity}>
+          <td>{s.entity}</td><td className="small">{String(s.last_success_at || '—')}</td>
+          <td className="small">{String(s.last_change_at || '—')}</td><td>{s.unchanged_runs}</td>
+          <td>{s.last_fetched}</td><td>{s.last_written}</td>
+        </tr>)}
+      </tbody></table></div>
+    </Panel>
+    <Panel title="Notifications">
+      {notes.length === 0 ? <p className="muted">No alerts. System is operating normally.</p> :
+        <div className="scroll"><table><thead><tr><th>Time</th><th>Level</th><th>Title</th><th>Detail</th><th>Status</th><th></th></tr></thead><tbody>
+          {notes.map((n) => <tr key={n.id}>
+            <td className="small">{String(n.ts)}</td>
+            <td><Badge kind={n.level === 'ERROR' ? 'danger' : 'warn'}>{n.level}</Badge></td>
+            <td>{n.title}</td><td className="small">{String(n.detail || '')}</td><td>{n.status}</td>
+            <td>{n.status === 'new' && <button className="btn ghost" onClick={() => ack(n.id)}>Ack</button>}</td>
+          </tr>)}
+        </tbody></table></div>}
+    </Panel>
+    <Panel title="Report deliveries">
+      {status.report_deliveries.length === 0 ? <p className="muted">No scheduled reports delivered yet.</p> :
+        <div className="scroll"><table><thead><tr><th>Report</th><th>Delivered</th><th>Destination</th><th>Status</th></tr></thead><tbody>
+          {status.report_deliveries.map((r: any, i: number) => <tr key={i}>
+            <td>{r.report_name}</td><td className="small">{String(r.delivered_at)}</td>
+            <td>{r.destination}</td><td><Badge kind="ok">{r.status}</Badge></td>
+          </tr>)}
+        </tbody></table></div>}
+    </Panel>
+  </>;
+}
+
 export function SettingsPage() {
   const [settings, setSettings] = useState<any>(null);
   const [level, setLevel] = useState(1);

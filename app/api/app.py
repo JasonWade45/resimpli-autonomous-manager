@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import entities, operations, settings_center, system
+from app.api.routes import automation, entities, operations, settings_center, system
 from app.automation.scheduler import AgentScheduler
 from app.runtime import Runtime, get_runtime
 
@@ -41,6 +41,7 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
     )
 
     app.include_router(system.router)
+    app.include_router(automation.router)
     app.include_router(settings_center.router)
     app.include_router(operations.router)
     for router in entities.routers:

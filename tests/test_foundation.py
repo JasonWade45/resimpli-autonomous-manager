@@ -38,7 +38,7 @@ def test_all_tables_created(runtime):
 def test_migrations_are_idempotent(runtime):
     assert runtime.db.migrate() == []
     assert {r["version"] for r in runtime.db.fetchall("SELECT * FROM schema_migrations")} == {
-        "001_initial_schema", "002_settings_center"
+        "001_initial_schema", "002_settings_center", "003_automation"
     }
 
 
