@@ -78,6 +78,9 @@ export const api = {
     }),
   acknowledgeNotification: (id: number) =>
     request<any>(`/automation/notifications/${id}/acknowledge`, { method: 'POST' }),
+  browserStatus: () => request<any>('/automation/browser/status'),
+  browserDiscover: () => request<any>('/automation/browser/discover', { method: 'POST', body: JSON.stringify({}) }),
+  browserRefresh: () => request<any>('/automation/browser/refresh', { method: 'POST', body: JSON.stringify({}) }),
 };
 
 export const settingsCenterApi = {

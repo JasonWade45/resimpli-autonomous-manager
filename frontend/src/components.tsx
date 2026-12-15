@@ -263,12 +263,14 @@ export function HealthPage() {
 export function AutomationPage() {
   const [status, setStatus] = useState<any>(null);
   const [notes, setNotes] = useState<any[]>([]);
+  const [browser, setBrowser] = useState<any>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
   const load = () => {
     api.automationStatus().then(setStatus).catch((e) => setError(String(e)));
     api.automationNotifications().then((r) => setNotes(r.items)).catch(() => undefined);
+    api.browserStatus().then(setBrowser).catch(() => undefined);
   };
   useEffect(load, []);
 
@@ -315,6 +317,38 @@ export function AutomationPage() {
           <td>{s.last_fetched}</td><td>{s.last_written}</td>
         </tr>)}
       </tbody></table></div>
+    </Panel>
+    <Panel title="Read-only browser capture (API gaps)">
+      {!browser ? <p className="muted">Browser capture status unavailable.</p> : <>
+        <p className="muted small">Fills Transactions and Automations by reading what the REsimpli web UI itself fetches. Mutating requests are aborted at the network layer, so this layer cannot write.</p>
+        <p className="small">
+          Enabled: <Badge kind={browser.enabled ? 'ok' : 'warn'}>{browser.enabled ? 'yes' : 'no'}</Badge>
+          &nbsp; Ready: <Badge kind={browser.available ? 'ok' : 'warn'}>{browser.available ? 'yes' : 'no'}</Badge>
+          &nbsp; Session state: <Badge kind={browser.session_state ? 'ok' : 'warn'}>{browser.session_state ? 'saved' : 'none'}</Badge>
+          &nbsp; Mode: <Badge kind="ok">READ ONLY</Badge>
+        </p>
+        {!browser.available && <p className="small muted">Reason: {browser.reason}</p>}
+        <div className="scroll" style={{ marginTop: 10 }}><table><thead><tr><th>Entity</th><th>Snapshot</th></tr></thead><tbody>
+          {(browser.snapshots || []).map((s: any) => <tr key={s.entity}>
+            <td>{s.entity}</td>
+            <td><Badge kind={s.exists ? 'ok' : 'warn'}>{s.exists ? 'captured' : 'missing'}</Badge></td>
+          </tr>)}
+        </tbody></table></div>
+        <p className="small muted">Last discovery: {String(browser.last_discovery_at || 'never')}</p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn ghost" onClick={() => {
+            setMessage('Discovering UI responses...');
+            api.browserDiscover().then((r) => { setMessage('Discovery: ' + (r.status || '') + (r.responses ? ` (${r.responses} responses)` : '') + (r.reason ? ` — ${r.reason}` : '')); load(); })
+              .catch((e) => setMessage(String(e)));
+          }}>Discover</button>
+          <button className="btn ghost" onClick={() => {
+            setMessage('Refreshing snapshots...');
+            api.browserRefresh().then((r) => { setMessage('Refresh: ' + (r.status || '') + (r.reason ? ` — ${r.reason}` : '')); load(); })
+              .catch((e) => setMessage(String(e)));
+          }}>Refresh snapshots</button>
+        </div>
+        <p className="muted small">Capture requires CONTROLLED EXECUTION (level 2). Sign in once with `python -m app.browser.cli login` to save a session.</p>
+      </>}
     </Panel>
     <Panel title="Notifications">
       {notes.length === 0 ? <p className="muted">No alerts. System is operating normally.</p> :

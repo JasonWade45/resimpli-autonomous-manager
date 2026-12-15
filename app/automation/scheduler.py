@@ -13,6 +13,8 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from app.automation.alerts import AlertCenter
 from app.automation.monitor import HealthMonitor
+from app.browser.client import BrowserReadClient
+from app.browser.runner import BrowserRunner
 from app.logging_config import get_logger
 from app.resimpli.registry import EndpointNotVerified
 from app.modules.automations import AutomationsModule
@@ -53,6 +55,8 @@ class AgentScheduler:
             ("monthly_report", self._monthly_report, CronTrigger(day=1, hour=settings.daily_report_hour, minute=30)),
             ("audit_prune", self._prune_audit, CronTrigger(hour=3, minute=0)),
             ("database_backup", self._backup, CronTrigger(hour=3, minute=30)),
+            ("browser_read", self._browser_read,
+             IntervalTrigger(minutes=getattr(settings, "browser_read_interval_minutes", 30))),
         ]
         for name, func, trigger in jobs:
             self._register(name, func, trigger)
@@ -164,12 +168,26 @@ class AgentScheduler:
         # These are legitimate gaps (no transaction/automation endpoints),
         # not failures — skip them without emitting ERROR alerts.
         registry = getattr(self.rt.client, "registry", None)
+        browser_client = (
+            BrowserReadClient(self.rt.settings)
+            if getattr(self.rt.settings, "browser_read_enabled", False)
+            else None
+        )
         for cls in MODULE_CLASSES:
             module = cls(self.rt)
             if registry is not None:
                 try:
                     registry.get(module.entity)
                 except EndpointNotVerified as exc:
+                    # No verified API endpoint: fall back to a captured snapshot
+                    # if the read-only browser layer produced one.
+                    if browser_client is not None and browser_client.has_snapshot(module.entity):
+                        module.client = browser_client
+                        result = module.sync()
+                        results[module.entity] = result
+                        if not result.get("unchanged"):
+                            module.analyze()
+                        continue
                     results[module.entity] = {
                         "entity": module.entity, "status": "UNSUPPORTED",
                         "fetched": 0, "written": 0, "unchanged": False,
@@ -227,6 +245,10 @@ class AgentScheduler:
 
     def _prune_audit(self) -> int:
         return self.rt.audit.prune(self.rt.settings.audit_retention_days)
+
+    def _browser_read(self) -> dict[str, Any]:
+        """Refresh read-only browser snapshots. No-op when not configured."""
+        return BrowserRunner(self.rt).refresh()
 
     def _backup(self) -> str | None:
         directory: Path = self.rt.settings.backups_dir

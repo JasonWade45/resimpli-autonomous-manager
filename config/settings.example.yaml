@@ -33,3 +33,12 @@ ollama_timeout_seconds: 60
 
 audit_retention_days: 365
 backup_retention_days: 30
+
+# Read-only browser capture (OFF by default). See docs/AUTOMATION_PHASE3.md
+browser_read_enabled: false
+browser_headless: true
+browser_capture_profile: "config/browser_capture.yaml"
+browser_read_interval_minutes: 30
+browser_nav_timeout_seconds: 45
+resimpli_ui_email: ""
+resimpli_ui_password: ""

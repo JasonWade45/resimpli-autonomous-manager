@@ -23,6 +23,10 @@ frontend/*.tsbuildinfo
 # Local config overrides (templates are committed)
 config/settings.yaml
 config/resimpli_endpoints.yaml
+config/browser_capture.yaml
+
+# Browser capture session state (contains session cookies) and snapshots
+data/browser/
 
 # Logs and backups
 logs/

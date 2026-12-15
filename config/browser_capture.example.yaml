@@ -1,0 +1,45 @@
+# Read-only browser capture profile.
+#
+# Copy to config/browser_capture.yaml and fill in what you observe.
+# Nothing here is guessed: run `python -m app.browser.cli discover` after a
+# manual login to see the JSON responses the REsimpli UI actually requests,
+# then map the ones you want onto entities below.
+#
+# This capture layer is strictly READ-ONLY. Mutating requests (POST/PUT/PATCH/
+# DELETE that create, update, delete, send, activate, ...) are aborted at the
+# network layer by app/browser/guard.py before they leave the browser.
+
+base_url: "https://app.resimpli.com"
+login_url: "https://app.resimpli.com/login"
+
+# Pages the capture browser visits. Keep this list short.
+start_urls:
+  - "https://app.resimpli.com/transactions"
+  - "https://app.resimpli.com/automations"
+
+# Optional: POST calls that are known to be read-only. The guard already
+# allows POSTs whose URL looks like a read (/list, /search, /filter, /query...)
+# and blocks anything that looks like a write. Add explicit patterns here only
+# if the UI uses an opaque read endpoint.
+allowed_post_patterns: []
+
+# Optional automated login (only used when no saved session state exists).
+# Prefer `python -m app.browser.cli login` instead, which needs no selectors.
+login:
+  email_selector: ""
+  password_selector: ""
+  submit_selector: ""
+
+# entity -> how to read its records out of a captured JSON response.
+#   url_pattern : substring of the response URL
+#   records_path: dotted path to the array of records inside the JSON body
+#   field_map   : canonical_field -> source_key (optional)
+entities:
+  transactions:
+    url_pattern: "/transactions"
+    records_path: "data"
+    field_map: {}
+  automations:
+    url_pattern: "/automations"
+    records_path: "data"
+    field_map: {}
