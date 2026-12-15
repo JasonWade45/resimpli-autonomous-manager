@@ -2,7 +2,7 @@
 
 A locally hosted, free, read-only-by-default management system for an existing REsimpli account.
 
-> **Current status:** Phases 1–9 implemented and independently audited. 52 automated tests pass. The REsimpli connection is **not connected** — no credentials were supplied, and no endpoint is called until it is independently verified. The dashboard currently reads isolated test-source records, clearly labelled in the UI. Ollama is optional and the system runs fully without it. See [Independent Technical Audit](docs/INDEPENDENT_AUDIT.md) and [Remaining Blockers](docs/REMAINING_BLOCKERS.md).
+> **Current status:** Phases 1–9 plus three autonomous-operations phases implemented and audited. **73 automated tests pass.** The REsimpli account is **connected live** through the verified Open API v6 endpoints (3,125 leads · 2,286 buyers · 3 campaigns · 105 financial records). Default permission remains **Level 1 — Read Only**. The API has no endpoints for Transactions or Automations; a strictly read-only browser capture layer (Phase 3, off by default) fills that gap. Ollama is optional and the system runs fully without it. See [Automation Phase 1/2/3](docs/AUTOMATION_PHASE3.md), [Live Connection Status](docs/LIVE_CONNECTION_STATUS.md) and [Remaining Blockers](docs/REMAINING_BLOCKERS.md).
 
 ## What is implemented
 
@@ -65,4 +65,4 @@ Eight audit deliverables document verified reality after independent inspection,
 7. [Windows Startup Commands](docs/WINDOWS_STARTUP_COMMANDS.md).
 8. [Remaining Blockers](docs/REMAINING_BLOCKERS.md) — honest production-readiness statement.
 
-Also see [Settings Center](docs/SETTINGS_CENTER.md), [Installation](docs/INSTALLATION.md), [User Guide](docs/USER_GUIDE.md), [Technical Docs](docs/TECHNICAL.md), [Phase Report](docs/PHASE_DELIVERY_REPORT.md), and [Gap Report](docs/PHASE1_GAP_REPORT.md).
+Also see [Settings Center](docs/SETTINGS_CENTER.md), [Installation](docs/INSTALLATION.md), [User Guide](docs/USER_GUIDE.md), [Technical Docs](docs/TECHNICAL.md), [Phase Report](docs/PHASE_DELIVERY_REPORT.md), [Gap Report](docs/PHASE1_GAP_REPORT.md), and the autonomous-operations phases: [Phase 2](docs/AUTOMATION_PHASE2.md) and [Phase 3 — read-only browser capture](docs/AUTOMATION_PHASE3.md).
