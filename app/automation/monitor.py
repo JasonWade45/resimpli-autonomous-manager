@@ -32,6 +32,20 @@ class HealthMonitor:
             "SELECT COUNT(*) AS n FROM approvals WHERE status='PENDING'"
         )["n"]
 
+        # Data freshness SLA: supported entities synced via the verified API
+        # must have a recent successful sync. Unsupported entities (no endpoint)
+        # are legitimately absent and never counted as stale.
+        freshness_limit = getattr(self.rt.settings, "data_freshness_max_minutes", 60)
+        stale = self.db.fetchall(
+            """SELECT entity, last_success_at,
+                      (julianday('now') - julianday(last_success_at)) * 1440 AS age_minutes
+               FROM sync_state
+               WHERE last_success_at IS NOT NULL
+                 AND (julianday('now') - julianday(last_success_at)) * 1440 > ?
+               ORDER BY age_minutes DESC""",
+            (freshness_limit,),
+        )
+
         try:
             connection = self.rt.client.auth_check()
         except Exception as exc:
@@ -44,10 +58,16 @@ class HealthMonitor:
             issues.append(f"Audit chain broken at entry {broken_at}")
         if recent_failures:
             issues.append(f"{len(recent_failures)} recent failed sync(s)")
+        if stale:
+            names = ", ".join(f"{r['entity']} ({int(r['age_minutes'])}m)" for r in stale)
+            issues.append(f"Stale datasets beyond {freshness_limit}m: {names}")
         if connection.get("status") == "FAILED":
             issues.append("REsimpli connection test failed")
 
-        healthy = db_ok and chain_ok and not recent_failures and connection.get("status") != "FAILED"
+        healthy = (
+            db_ok and chain_ok and not recent_failures and not stale
+            and connection.get("status") != "FAILED"
+        )
         report = {
             "healthy": healthy,
             "database": {"ok": db_ok, "error": db_error},
@@ -55,6 +75,8 @@ class HealthMonitor:
             "connection": connection,
             "failed_jobs": failed_jobs,
             "recent_sync_failures": recent_failures,
+            "stale_datasets": stale,
+            "freshness_limit_minutes": freshness_limit,
             "pending_approvals": pending,
             "issues": issues,
         }

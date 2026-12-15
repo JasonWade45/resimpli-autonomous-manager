@@ -31,6 +31,7 @@ class Settings(BaseModel):
 
     default_permission_level: int = 1
     sync_interval_minutes: int = 15
+    data_freshness_max_minutes: int = 60
     health_check_interval_minutes: int = 5
     daily_report_hour: int = 7
     approval_ttl_hours: int = 24
@@ -123,6 +124,7 @@ class Settings(BaseModel):
             "environment": self.environment,
             "permission_level": self.default_permission_level,
             "sync_interval_minutes": self.sync_interval_minutes,
+            "data_freshness_max_minutes": self.data_freshness_max_minutes,
             "resimpli_use_mock": self.resimpli_use_mock,
             "resimpli_configured": bool(self.resimpli_api_token.get_secret_value()),
             "ollama_enabled": self.ollama_enabled,

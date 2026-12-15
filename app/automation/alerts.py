@@ -49,10 +49,19 @@ class AlertCenter:
              json.dumps(payload, default=str)),
         )
         logger.info("Alert emitted: [%s] %s", level, title)
-        return {
+        alert = {
             "level": level.upper(), "category": category,
             "title": title, "detail": detail, "dedupe_key": dedupe_key,
         }
+        # Optional external delivery — disabled unless operator sets env vars.
+        try:
+            from app.automation.webhook import WebhookDispatcher
+            dispatcher = WebhookDispatcher(self.rt)
+            if dispatcher.enabled:
+                dispatcher.deliver(alert)
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning("Webhook hook skipped: %s", type(exc).__name__)
+        return alert
 
     def sync_failed(self, entity: str, error: str) -> dict[str, Any] | None:
         return self.emit(

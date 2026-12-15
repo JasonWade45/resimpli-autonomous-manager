@@ -12,6 +12,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from app.api.deps import AuthDep, RuntimeDep, verify_auth
 from app.automation.alerts import AlertCenter
 from app.automation.scheduler import AgentScheduler
+from app.automation.webhook import WebhookDispatcher
 
 router = APIRouter(prefix="/api/v1/automation", tags=["automation"],
                    dependencies=[Depends(verify_auth)])
@@ -44,6 +45,8 @@ def automation_status(runtime: RuntimeDep) -> dict[str, Any]:
             "external_messaging": "unsupported",
             "writes": "require level 2/3 and explicit approval",
             "incremental_sync": "content fingerprint skips unchanged datasets",
+            "webhook_alerts": "enabled" if WebhookDispatcher(runtime).enabled else "disabled",
+            "data_freshness_max_minutes": getattr(runtime.settings, "data_freshness_max_minutes", 60),
         },
     }
 

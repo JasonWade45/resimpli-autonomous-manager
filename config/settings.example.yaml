@@ -13,6 +13,7 @@ dashboard_token: ""
 default_permission_level: 1
 
 sync_interval_minutes: 15
+data_freshness_max_minutes: 60  # Alert if a supported dataset is older than this
 health_check_interval_minutes: 5
 daily_report_hour: 7
 approval_ttl_hours: 24

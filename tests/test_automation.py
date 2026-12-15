@@ -80,6 +80,57 @@ def test_health_degraded_creates_notification(tmp_path):
     rt.db.close()
 
 
+def test_stale_dataset_marks_health_unhealthy(tmp_path):
+    from app.automation.scheduler import AgentScheduler
+
+    rt = Runtime(Settings(root_dir=tmp_path, resimpli_use_mock=True,
+                          data_freshness_max_minutes=1))
+    rt.initialize()
+    rt.db.execute(
+        """INSERT INTO sync_state(entity, last_success_at, last_fetched, last_written)
+           VALUES ('leads', datetime('now', '-2 hours'), 10, 10)"""
+    )
+    report = AgentScheduler(rt)._health_check()
+    assert report["healthy"] is False
+    assert any("Stale datasets" in issue for issue in report["issues"])
+    assert report["stale_datasets"][0]["entity"] == "leads"
+    rt.db.close()
+
+
+def test_webhook_disabled_by_default_and_signed_when_enabled(tmp_path, monkeypatch):
+    from app.automation.webhook import WebhookDispatcher
+
+    rt = Runtime(Settings(root_dir=tmp_path, resimpli_use_mock=True))
+    rt.initialize()
+    monkeypatch.delenv("RESIMPLI_AGENT_ALERT_WEBHOOK_URL", raising=False)
+    dispatcher = WebhookDispatcher(rt)
+    assert dispatcher.enabled is False
+    assert dispatcher.deliver({"level": "ERROR", "title": "x"})["delivered"] is False
+
+    monkeypatch.setenv("RESIMPLI_AGENT_ALERT_WEBHOOK_URL", "https://example.test/hook")
+    monkeypatch.setenv("RESIMPLI_AGENT_ALERT_WEBHOOK_KEY", "shared-secret")
+    calls = {}
+
+    class FakeResponse:
+        status_code = 200
+
+    def fake_post(url, content=None, headers=None, timeout=None, follow_redirects=None):
+        calls["url"] = url
+        calls["headers"] = headers
+        calls["content"] = content
+        return FakeResponse()
+
+    monkeypatch.setattr("app.automation.webhook.httpx.post", fake_post)
+    dispatcher = WebhookDispatcher(rt)
+    assert dispatcher.enabled is True
+    result = dispatcher.deliver({"level": "WARN", "category": "health", "title": "degraded"})
+    assert result["delivered"] is True
+    assert calls["url"] == "https://example.test/hook"
+    assert "X-REsimpli-Signature" in calls["headers"]
+    assert b"degraded" in calls["content"]
+    rt.db.close()
+
+
 def test_automation_api_and_job_toggle(tmp_path):
     from fastapi.testclient import TestClient
 
