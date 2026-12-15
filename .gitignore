@@ -17,7 +17,7 @@ venv/
 
 # Frontend
 frontend/node_modules/
-frontend/dist/
+# frontend/dist is committed so a fresh clone runs without Node.js
 frontend/*.tsbuildinfo
 
 # Local config overrides (templates are committed)

@@ -12,17 +12,21 @@ $py = '.venv\Scripts\python.exe'
 & $py -m pip install --upgrade pip
 & $py -m pip install -r requirements.txt
 
-if (Test-Path 'frontend\package.json') {
-  Push-Location frontend
-  # Prefer pnpm when available (matches pnpm-lock.yaml); fall back to npm.
-  if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-    pnpm install
-    pnpm build
-  } else {
-    npm install
-    npm run build
+if (-not (Test-Path 'frontend\dist\index.html')) {
+  if (Test-Path 'frontend\package.json') {
+    Push-Location frontend
+    # Prefer pnpm when available (matches pnpm-lock.yaml); fall back to npm.
+    if (Get-Command pnpm -ErrorAction SilentlyContinue) {
+      pnpm install
+      pnpm build
+    } else {
+      npm install
+      npm run build
+    }
+    Pop-Location
   }
-  Pop-Location
+} else {
+  Write-Host 'Prebuilt dashboard found (frontend\dist) - skipping Node.js build.'
 }
 
 foreach ($pair in @(
